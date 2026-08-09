@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Minimal wedding website music player">
+  <title>Wedding Music</title>
+
+  <!-- SoundCloud Widget API -->
+  <script src="https://w.soundcloud.com/player/api.js"></script>
+
+  <style>
+    /* =========================================================
+       CANVA-FRIENDLY MINIMAL PLAYER
+       Change these CSS variables to match another website.
+       ========================================================= */
+    :root {
+      --background: transparent;
+      --text: #4d4744;
+      --muted: #8c8380;
+      --button-background: #ffffff;
+      --button-border: #e8e1de;
+      --button-icon: #ad9187;
+      --shadow: 0 8px 24px rgba(70, 60, 55, 0.10);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: var(--background);
+      color: var(--text);
+      font-family: Georgia, "Times New Roman", serif;
+      overflow: hidden;
+    }
+
+    .music-player {
+      width: min(100%, 420px);
+      text-align: center;
+      padding: 8px 10px;
+    }
+
+    .eyebrow {
+      margin-bottom: 6px;
+      font-family: Arial, sans-serif;
+      font-size: 10px;
+      line-height: 1.4;
+      letter-spacing: 0.20em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .title {
+      margin: 0;
+      font-size: clamp(21px, 6vw, 28px);
+      line-height: 1.2;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+
+    .track {
+      margin: 7px 0 17px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .play-button {
+      width: 66px;
+      height: 66px;
+      border: 1px solid var(--button-border);
+      border-radius: 50%;
+      background: var(--button-background);
+      color: var(--button-icon);
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      transition:
+        transform 180ms ease,
+        box-shadow 180ms ease;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .play-button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 11px 28px rgba(70, 60, 55, 0.14);
+    }
+
+    .play-button:active {
+      transform: scale(0.96);
+    }
+
+    .play-button:focus-visible {
+      outline: 2px solid var(--button-icon);
+      outline-offset: 4px;
+    }
+
+    .play-icon {
+      width: 0;
+      height: 0;
+      margin-left: 4px;
+      border-top: 9px solid transparent;
+      border-bottom: 9px solid transparent;
+      border-left: 14px solid currentColor;
+    }
+
+    .pause-icon {
+      position: relative;
+      width: 16px;
+      height: 20px;
+    }
+
+    .pause-icon::before,
+    .pause-icon::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 5px;
+      height: 20px;
+      border-radius: 2px;
+      background: currentColor;
+    }
+
+    .pause-icon::before { left: 0; }
+    .pause-icon::after { right: 0; }
+
+    .status {
+      min-height: 17px;
+      margin-top: 12px;
+      font-family: Arial, sans-serif;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    /* Hidden SoundCloud source.
+       Visitors interact only with our custom button. */
+    #soundcloud-player {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      left: -10000px;
+      top: -10000px;
+      border: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (max-width: 360px) {
+      .music-player {
+        padding: 5px;
+      }
+
+      .title {
+        font-size: 21px;
+      }
+
+      .play-button {
+        width: 60px;
+        height: 60px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .play-button {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <section class="music-player" aria-label="Wedding music player">
+
+    <div class="eyebrow">A little music for you</div>
+
+    <h1 class="title">Tap to Play Music</h1>
+
+    <div class="track" id="trackLabel">
+      Wonders · Cafe Music Channel
+    </div>
+
+    <button
+      class="play-button"
+      id="playButton"
+      type="button"
+      aria-label="Play music"
+      aria-pressed="false"
+    >
+      <span class="play-icon" id="playIcon" aria-hidden="true"></span>
+    </button>
+
+    <div class="status" id="status" aria-live="polite">
+      Tap the button to begin
+    </div>
+  </section>
+
+  <iframe
+    id="soundcloud-player"
+    title="Audio source"
+    scrolling="no"
+    frameborder="no"
+    allow="autoplay"
+  ></iframe>
+
+  <script>
+    /*
+    ==============================================================
+    REUSABLE TRACK SETTINGS
+    ==============================================================
+    To use another SoundCloud song later, change ONLY the URL below.
+
+    IMPORTANT:
+    Use the SoundCloud PLAYER URL (the URL beginning with
+    https://w.soundcloud.com/player/?url=...)
+
+    You can also update TRACK_TITLE and ARTIST_NAME so the text
+    shown on the player matches the new song.
+    ============================================================== */
+
+    const SOUNDCLOUD_PLAYER_URL =
+      "https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/soundcloud%253Atracks%253A1777350369&auto_play=false&hide_related=true&show_comments=false&show_user=false&show_reposts=false&show_teaser=false&visual=false";
+
+    const TRACK_TITLE = "Wonders";
+    const ARTIST_NAME = "Cafe Music Channel";
+
+
+    /* ============================================================
+       PLAYER LOGIC — normally you do not need to edit below here.
+       ============================================================ */
+
+    const iframe = document.getElementById("soundcloud-player");
+    const button = document.getElementById("playButton");
+    const icon = document.getElementById("playIcon");
+    const status = document.getElementById("status");
+    const trackLabel = document.getElementById("trackLabel");
+
+    trackLabel.textContent = `${TRACK_TITLE} · ${ARTIST_NAME}`;
+    iframe.src = SOUNDCLOUD_PLAYER_URL;
+
+    let widget = null;
+    let ready = false;
+    let playing = false;
+
+    function setPlayState(isPlaying) {
+      playing = isPlaying;
+
+      if (isPlaying) {
+        icon.className = "pause-icon";
+        button.setAttribute("aria-label", "Pause music");
+        button.setAttribute("aria-pressed", "true");
+        status.textContent = "Music is playing";
+      } else {
+        icon.className = "play-icon";
+        button.setAttribute("aria-label", "Play music");
+        button.setAttribute("aria-pressed", "false");
+        status.textContent = "Music paused";
+      }
+    }
+
+    function initializePlayer() {
+      if (!window.SC || !SC.Widget) {
+        status.textContent = "Music player unavailable";
+        return;
+      }
+
+      widget = SC.Widget(iframe);
+
+      widget.bind(SC.Widget.Events.READY, function () {
+        ready = true;
+      });
+
+      widget.bind(SC.Widget.Events.PLAY, function () {
+        setPlayState(true);
+      });
+
+      widget.bind(SC.Widget.Events.PAUSE, function () {
+        setPlayState(false);
+      });
+
+      widget.bind(SC.Widget.Events.FINISH, function () {
+        setPlayState(false);
+        status.textContent = "Tap to play again";
+      });
+
+      widget.bind(SC.Widget.Events.ERROR, function () {
+        status.textContent = "Unable to play this track";
+        setPlayState(false);
+      });
+    }
+
+    button.addEventListener("click", function () {
+      if (!widget || !ready) {
+        status.textContent = "Loading music…";
+        return;
+      }
+
+      if (playing) {
+        widget.pause();
+      } else {
+        widget.play();
+      }
+    });
+
+    /*
+      Give the SoundCloud API a moment to load if necessary.
+    */
+    if (window.SC && SC.Widget) {
+      initializePlayer();
+    } else {
+      window.addEventListener("load", initializePlayer, { once: true });
+    }
+  </script>
+</body>
+</html>
